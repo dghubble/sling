@@ -894,6 +894,31 @@ func TestReceive_failure(t *testing.T) {
 	}
 }
 
+func TestReceive_head(t *testing.T) {
+	client, mux, server := testServer()
+	defer server.Close()
+	mux.HandleFunc("/found", func(w http.ResponseWriter, r *http.Request) {
+		assertMethod(t, http.MethodHead, r)
+		w.Header().Set("Content-Length", "8")
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("/missing", func(w http.ResponseWriter, r *http.Request) {
+		assertMethod(t, http.MethodHead, r)
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	for path, status := range map[string]int{"found": http.StatusOK, "missing": http.StatusNotFound} {
+		endpoint := New().Client(client).Base("http://example.com/").Head(path)
+		resp, err := endpoint.Receive(new(FakeModel), new(APIError))
+		if err != nil {
+			t.Errorf("HEAD %s returned %v", path, err)
+		}
+		if resp == nil || resp.StatusCode != status {
+			t.Errorf("HEAD %s response = %v, want status %d", path, resp, status)
+		}
+	}
+}
+
 func TestReceive_noContent(t *testing.T) {
 	client, mux, server := testServer()
 	defer server.Close()
